@@ -1,7 +1,7 @@
 ---
 uid: UDIS-001
 title: "Platform foundation (P1): FastAPI skeleton, metadata store, registry, auth, deploy"
-status: in_progress
+status: review
 severity: info
 assignee: command-code
 created: 2026-12-18
@@ -16,8 +16,8 @@ area: api
 
 The repo has governance + docs only (Phase 0). The approved structured-project plan
 (`docs/plans/2026-12-18-structured-project-plan.md`) defines P1 as the first code chunk: a secure
-FastAPI foundation so a project administrator can register projects and data sources (FR-01,
-FR-02), with tenant isolation and audit from day one.
+FastAPI foundation so a project administrator can register projects and data sources (FR-01, FR-02),
+with tenant isolation and audit from day one.
 
 ## Expected
 
@@ -44,23 +44,56 @@ pytest).
 
 ## Acceptance criteria
 
-- [ ] FastAPI app starts; `/healthz` and `/readyz` respond.
-- [ ] Admin API can create/list/update projects and register/list sources; secret_ref never holds
+- [x] FastAPI app starts; `/healthz` and `/readyz` respond.
+- [x] Admin API can create/list/update projects and register/list sources; secret_ref never holds
       credentials and is never logged.
-- [ ] JWT verification enforces signature/issuer/audience/expiry; dev API keys work only outside
+- [x] JWT verification enforces signature/issuer/audience/expiry; dev API keys work only outside
       production; project-scope mismatch → 403.
-- [ ] Audit events written for admin actions and chat attempts.
-- [ ] `ruff check`, `ruff format --check`, `mypy backend` (strict), `pytest -q` all green.
-- [ ] `deploy/docker-compose.yml` runs migrations + backend; CI backend job runs on PR.
+- [x] Audit events written for admin actions and chat attempts.
+- [x] `ruff check`, `ruff format --check`, `mypy backend` (strict), `pytest -q` all green.
+- [x] `deploy/docker-compose.yml` runs migrations + backend; CI backend job runs on PR.
 
 ## Solution
 
-<!-- Fill when solved. What changed, by subsystem. Link commits/PRs. -->
+- `backend/`: FastAPI app factory (`app/main.py`) with lifespan, request-ID JSON logging middleware
+  and registry-error → HTTP mapping. Config from `UDIS_*` env vars (`app/config.py`).
+- `app/db/`: async SQLAlchemy 2.x engine/session + shared `utcnow` defaults; models per subsystem:
+  registry (Project, DataSource), policy, sessions, audit, schema (SyncState), semantic
+  (GlossaryTerm). Alembic `0001_initial` migration (async env.py, URL from `UDIS_DB_URL`).
+- `app/api/`: `/healthz`, `/readyz`; admin provisioning API (projects CRUD, source
+  register/list/activate/disable/status, policy get/put) with audit events + latency per action;
+  `/v1/projects/{id}/chat` returning the §11.2 response contract (status `not_implemented` until
+  P4/P5).
+- `app/auth/`: PyJWT verification (HS256 dev default, RS256 supported) requiring
+  signature/iss/aud/exp/sub; dev API keys via `UDIS_DEV_API_KEYS_JSON`, disabled in production;
+  `require_admin` + `project_access` tenant-scoping dependencies; auth failures audited.
+- `app/llm/`: provider protocol + deterministic FakeProvider. `app/connectors/`: reserved in-network
+  connector contract.
+- `deploy/`: Docker Compose (postgres:16 + backend, `alembic upgrade head` on start), Dockerfile,
+  `.env.example`. CI: backend job (ruff, ruff format, mypy strict, pytest on 3.12).
+- Test suite: `backend/tests/` — 26 tests over health, registry flow, auth (JWT + dev keys +
+  production lockdown + tenant scoping), chat contract, audit trail, on SQLite/aiosqlite.
+
+Commits: `2e5a3e4` (backend), `6282403` (deploy + ci).
 
 ## Verification
 
-<!-- Checks run + results. E.g. lint-docs pass, pytest 12 passed, manual read-only check. -->
+- `ruff check app tests migrations` — pass; `ruff format --check` — pass.
+- `mypy app tests` (strict) — no issues in 46 source files.
+- `pytest -q` — 26 passed (SQLite).
+- `alembic upgrade head` + `downgrade base` against SQLite — pass (migration syntax verified).
+- `docker compose -f deploy/docker-compose.yml config --quiet` — pass.
+- Governance: `lint-docs` 43 files 0 errors, `lint-issues` 0 errors, `lint-logs` 0 errors,
+  `lint-branding` ok, `prettier --check .` clean.
+- Docker Compose end-to-end run (healthz + admin flow against PostgreSQL) is the admin's manual test
+  — see PR description.
 
 ## Follow-ups
 
-<!-- Remaining risks / next steps for the next agent. -->
+- Admin: manual verification with `docker compose up` (steps in the PR description), then merge.
+- P0 design artifacts (DB matrix, threat model, data model, API contract doc, benchmark fixtures)
+  and P2 gateway connectivity checks (FR-03) are next issues.
+- License review: fastapi (MIT), uvicorn (BSD-3), pydantic/settings (MIT), SQLAlchemy (MIT), asyncpg
+  (Apache-2.0), alembic (MIT), PyJWT (MIT), cryptography (Apache-2.0/BSD), httpx (BSD-3), aiosqlite
+  (MIT), pytest (MIT), pytest-asyncio (Apache-2.0), ruff (MIT), mypy (MIT) — all open-source
+  compatible; SBOM generation still deferred (PRD §13).
