@@ -1,0 +1,41 @@
+# UDIS — single-instance Docker Compose (PRD §14)
+# Run: cd deploy && docker compose up --build
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: udis
+      POSTGRES_PASSWORD: ${UDIS_DB_PASSWORD:-udis-dev-password}
+      POSTGRES_DB: udis
+    volumes:
+      - udis-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U udis -d udis"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  backend:
+    build:
+      context: ../backend
+    environment:
+      UDIS_ENV: ${UDIS_ENV:-dev}
+      UDIS_LOG_LEVEL: ${UDIS_LOG_LEVEL:-info}
+      UDIS_DB_URL: postgresql+asyncpg://udis:${UDIS_DB_PASSWORD:-udis-dev-password}@db:5432/udis
+      UDIS_AUTH_JWT_ALGORITHM: ${UDIS_AUTH_JWT_ALGORITHM:-HS256}
+      UDIS_AUTH_JWT_SECRET: ${UDIS_AUTH_JWT_SECRET:-change-me}
+      UDIS_AUTH_JWT_ISSUER: ${UDIS_AUTH_JWT_ISSUER:-udis}
+      UDIS_AUTH_JWT_AUDIENCE: ${UDIS_AUTH_JWT_AUDIENCE:-udis}
+      UDIS_DEV_API_KEYS_JSON: ${UDIS_DEV_API_KEYS_JSON:-{}}
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+volumes:
+  udis-db-data:

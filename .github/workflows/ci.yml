@@ -32,18 +32,20 @@ jobs:
   backend:
     name: Backend (if backend/ exists)
     runs-on: ubuntu-latest
-    if: hashFiles('backend/pyproject.toml', 'backend/requirements.txt') != ''
+    if: hashFiles('backend/pyproject.toml') != ''
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Install backend
-        run: |
-          pip install ruff pytest
-          if [ -f backend/requirements.txt ]; then pip install -r backend/requirements.txt; fi
-      - name: Ruff lint + format check
-        run: ruff check backend/ && ruff format --check backend/
+        run: pip install -e "backend[dev]"
+      - name: Ruff lint
+        run: ruff check backend/
+      - name: Ruff format check
+        run: ruff format --check backend/
+      - name: Mypy (strict)
+        run: mypy backend/
       - name: Pytest
         run: pytest -q
 

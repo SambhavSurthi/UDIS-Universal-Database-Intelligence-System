@@ -1,6 +1,7 @@
 # Secrets / local-only — NEVER commit
 .env
 .env.*
+!.env.example
 *.pem
 *.key
 *.pfx
