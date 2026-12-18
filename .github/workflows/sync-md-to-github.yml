@@ -1,0 +1,33 @@
+name: Sync issues md to GitHub
+
+on:
+  push:
+    paths:
+      - "docs/issues/UDIS-*.md"
+      - "docs/issues/solved/**"
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "docs/issues/UDIS-*.md"
+  workflow_dispatch: {}
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    if: github.actor != 'github-actions[bot]'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Sync markdown issues to GitHub
+        run: node scripts/sync-issues-to-github.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

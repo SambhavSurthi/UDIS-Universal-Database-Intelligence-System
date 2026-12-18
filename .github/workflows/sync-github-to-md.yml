@@ -1,0 +1,41 @@
+name: Sync GitHub Issue to md
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  create-md:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+      - name: Create md from GitHub Issue
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node scripts/sync-github-to-md.mjs --issue ${{ github.event.issue.number }}
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "Changes detected"
+            git status --porcelain
+            git add docs/issues/
+            git commit -m "chore(issues): add $(git diff --cached --name-only | tr '\n' ' ') from GitHub #${{ github.event.issue.number }}"
+            git push origin HEAD:main
+          else
+            echo "No md to create (already has UID)"
+          fi

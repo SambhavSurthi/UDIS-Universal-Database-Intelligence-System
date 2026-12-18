@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: UDIS docs map
+    url: https://github.com/SambhavSurthi/UDIS-Universal-Database-Intelligence-System/blob/main/docs/NAVIGATION.md
+    about: Read order + what-lives-where before filing

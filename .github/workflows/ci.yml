@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  docs:
+    name: Governance (always)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install governance tooling
+        run: npm ci
+      - name: Prettier check
+        run: npx prettier --check .
+      - name: Docs link lint
+        run: node scripts/lint-docs.mjs
+      - name: Issue frontmatter lint
+        run: node scripts/lint-issues.mjs --stale-days 30
+      - name: Session-log lint
+        run: node scripts/lint-logs.mjs
+      - name: Brand-bible lint
+        run: node scripts/lint-branding.mjs
+
+  backend:
+    name: Backend (if backend/ exists)
+    runs-on: ubuntu-latest
+    if: hashFiles('backend/pyproject.toml', 'backend/requirements.txt') != ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install backend
+        run: |
+          pip install ruff pytest
+          if [ -f backend/requirements.txt ]; then pip install -r backend/requirements.txt; fi
+      - name: Ruff lint + format check
+        run: ruff check backend/ && ruff format --check backend/
+      - name: Pytest
+        run: pytest -q
+
+  widget:
+    name: Widget (if app/ exists)
+    runs-on: ubuntu-latest
+    if: hashFiles('app/package.json') != ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install widget deps
+        working-directory: app
+        run: npm ci
+      - name: Typecheck
+        working-directory: app
+        run: npx tsc --noEmit
+        continue-on-error: true # non-blocking until KNOWN_ISSUES backlog is empty; agents must still ship zero NEW errors
+      - name: Unit tests
+        working-directory: app
+        run: npx vitest run
+      - name: Build
+        working-directory: app
+        run: npm run build

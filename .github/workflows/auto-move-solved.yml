@@ -1,0 +1,46 @@
+name: Auto-move issue to solved
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  move:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+      - name: Move UDIS file to solved
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node scripts/auto-move-solved.mjs
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "Changes detected — committing"
+            git status --porcelain
+            git add docs/issues/ docs/issues/solved/ || true
+            git commit -m "chore(issues): auto-move $(git diff --cached --name-only | tr '\n' ' ') to solved after #${{ github.event.pull_request.number }}"
+            # Sole sanctioned direct push to main (AGENTRULES.md §2.1): rebase first,
+            # retry on races with concurrent admin merges.
+            for i in 1 2 3; do
+              git pull --rebase origin main && git push origin HEAD:main && break || sleep 5
+            done
+          else
+            echo "No issue to move"
+          fi

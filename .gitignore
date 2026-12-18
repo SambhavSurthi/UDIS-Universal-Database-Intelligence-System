@@ -1,0 +1,48 @@
+# Secrets / local-only — NEVER commit
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+credentials*.json
+*token*.json
+
+# Runtime data (local device only)
+udis-data/
+*.sqlite
+*.db-shm
+*.db-wal
+
+# Customer data dumps / samples
+samples/
+dumps/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / frontend
+node_modules/
+dist/
+build/
+.vite/
+*.local
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Logs (local runs; session logs in docs/agent-logs ARE committed)
+logs/
+*.log
+
+# Local agent state
+.commandcode/

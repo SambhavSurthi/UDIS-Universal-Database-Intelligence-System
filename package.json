@@ -1,0 +1,18 @@
+{
+  "name": "udis-governance",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "UDIS governance tooling (linters + GitHub sync). Code stacks land later per the PRD roadmap.",
+  "scripts": {
+    "lint:docs": "node scripts/lint-docs.mjs",
+    "lint:issues": "node scripts/lint-issues.mjs --stale-days 30",
+    "lint:logs": "node scripts/lint-logs.mjs",
+    "lint:branding": "node scripts/lint-branding.mjs",
+    "lint": "npm run lint:docs && npm run lint:issues && npm run lint:logs && npm run lint:branding && npx prettier --check .",
+    "format": "npx prettier --write ."
+  },
+  "devDependencies": {
+    "prettier": "^3.3.3"
+  }
+}

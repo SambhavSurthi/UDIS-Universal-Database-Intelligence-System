@@ -1,0 +1,18 @@
+# Enforce LF everywhere (Prettier endOfLine: lf)
+* text=auto eol=lf
+*.md text diff=markdown
+*.json text
+*.yml text
+*.yaml text
+*.mjs text
+*.ts text
+*.tsx text
+*.py text
+# Binaries — never normalized, never committed
+*.exe binary
+*.dll binary
+*.so binary
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary
